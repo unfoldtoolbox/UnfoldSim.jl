@@ -59,6 +59,7 @@ makedocs(;
             "Simulate ground truth marginal effects" => "./generated/HowTo/getGroundTruth.md",
             "Sequence of events (e.g. SCR)" => "./generated/HowTo/sequence.md",
         ],
+        "EEG simulation toolboxes" => "simulationtoolboxes.md",
         "Developer documentation" => "developer_docs.md",
         "API / Docstrings" => "api.md",
     ],
