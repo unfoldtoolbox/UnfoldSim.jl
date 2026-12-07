@@ -307,7 +307,14 @@ function add_noise!(
     # generate noise
     noise = simulate_noise(deepcopy(rng), noisetype, size(signal), simulation)
 
-    noise = reshape(noise, size(signal))
+    if n_channels(simulation.components) > 1
+        # signal is `channels x time x ...`: fill the noise time-first and move channels to
+        # the front, otherwise colored noise would be correlated across channels, not time
+        noise = reshape(noise, size(signal)[2:end]..., size(signal, 1))
+        noise = PermutedDimsArray(noise, (ndims(signal), 1:(ndims(signal)-1)...))
+    else
+        noise = reshape(noise, size(signal))
+    end
 
     # add noise to data
     signal .+= noise

@@ -77,3 +77,22 @@ end
     @test a == b
     @test size(a) == (20,)
 end
+
+@testset "add_noise! multichannel layout" begin
+    noise = ExponentialNoise(noiselevel = 1, τ = 10)
+    c = LinearModelComponent(; basis = [0, 1, 0], formula = @formula(0 ~ 1), β = [1])
+    mc = MultichannelComponent(c, [1, 2, 3])
+    sim = Simulation(SingleSubjectDesign(), mc, NoOnset(), NoNoise())
+
+    # each channel gets a contiguous stretch of the noise along time
+    expected = simulate_noise(StableRNG(1), noise, 3 * 50)
+    s = zeros(3, 50) # channels x time
+    UnfoldSim.add_noise!(StableRNG(1), noise, s, sim)
+    @test s[2, :] == expected[51:100]
+
+    expected = simulate_noise(StableRNG(1), noise, 3 * 20 * 4)
+    s = zeros(3, 20, 4) # channels x time x trials
+    UnfoldSim.add_noise!(StableRNG(1), noise, s, sim)
+    # channel 2 starts after 20 * 4 samples, trial 3 after another 2 * 20
+    @test s[2, :, 3] == expected[121:140]
+end
