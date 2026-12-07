@@ -7,7 +7,7 @@ All fields can be named. Works best with [`MultiSubjectDesign`](@ref).
 
 # Fields
 - `basis::Any`: an object, if accessed, provides a 'basis function', e.g. `hanning(40)::Vector`, this defines the response at a single event. It will be weighted by the model prediction. It is also possible to provide a function that evaluates to an `Vector` of `Vectors`, with the `design` as input to the function, the outer vector has to have `nrows(design)`, one for each event. The inner vector represents the basis functions which can be of different size (a ragged array). Alternatively, one can also return a Matrix with the second dimension representing `nrows(design)`. In the case of providing a function, one has to specify the `maxlength` as well in a tuple. E.g. `basis=(myfun,40)`, which would automatically cut the output of `myfun` to 40 samples. If your design depends on `rng`, e.g. because of `event_order_function=shuffle` or some special `SequenceDesign`, then you can provide a two-arguments function `(rng,design)->...`.
-- `formula::Any`: Formula-object in the style of MixedModels.jl e.g. `@formula 0 ~ 1 + cond + (1|subject)`. The left-hand side is ignored.
+- `formula::Any`: Formula-object in the style of MixedModels.jl e.g. `@formula(0 ~ 1 + cond + (1|subject))`. The left-hand side is ignored.
 - `β::Vector` Vector of betas (fixed effects), must fit the formula.
 - `σs::Dict` Dict of random effect variances, e.g. `Dict(:subject => [0.5, 0.4])` or to specify correlation matrix `Dict(:subject=>[0.5,0.4,I(2,2)],...)`. Technically, this will be passed to the MixedModels.jl `create_re` function, which creates the θ matrices.
 - `contrasts::Dict` (optional): Dict in the style of MixedModels.jl. Determines which coding scheme to use for which categorical variables. Default is empty which corresponds to dummy coding. For more information see <https://juliastats.org/StatsModels.jl/stable/contrasts>.
@@ -50,7 +50,7 @@ All fields can be named. Works best with [`SingleSubjectDesign`](@ref).
 
 # Fields
 - `basis::Any`: an object, if accessed, provides a 'basis function', e.g. `hanning(40)::Vector`, this defines the response at a single event. It will be weighted by the model prediction. It is also possible to provide a function that evaluates to an `Vector` of `Vectors`, with the `design` as input to the function, the outer vector has to have `nrows(design)`, one for each event. The inner vector represents the basis functions which can be of different size (a ragged array). Alternatively, one can also return a Matrix with the second dimension representing `nrows(design)`. In the case of providing a function, one has to specify the `maxlength` as well in a tuple. E.g. `basis=(myfun,40)`, which would automatically cut the output of `myfun` to 40 samples. If your design depends on `rng`, e.g. because of `event_order_function=shuffle` or some special `SequenceDesign`, then you can provide a two-arguments function `(rng,design)->...`.
-- `formula::Any`: StatsModels `formula` object, e.g.  `@formula 0 ~ 1 + cond` (left-hand side must be 0).
+- `formula::Any`: StatsModels `formula` object, e.g.  `@formula(0 ~ 1 + cond)` (left-hand side must be 0).
 - `β::Vector` Vector of betas/coefficients, must fit the formula.
 - `contrasts::Dict` (optional): Determines which coding scheme to use for which categorical variables. Default is empty which corresponds to dummy coding. For more information see <https://juliastats.org/StatsModels.jl/stable/contrasts>.
 - `offset::Int = 0`: Can be used to shift the basis function in time (in samples).
@@ -128,10 +128,9 @@ By default a `MultichannelComponent` can be constructed using one of the followi
 
 # Examples
 ```julia-repl
-# Variant 1: Specify the projection vector manually
 julia> c1 = LinearModelComponent(; basis = p100(), formula = @formula(0 ~ 1), β = [1]);
 
-julia> mc1 = UnfoldSim.MultichannelComponent(c, [1, 2, -1, 3, 5, 2.3, 1])
+julia> mc1 = UnfoldSim.MultichannelComponent(c1, [1, 2, -1, 3, 5, 2.3, 1])
 MultichannelComponent
   component: LinearModelComponent
   projection: Array{Float64}((7,)) [1.0, 2.0, -1.0, 3.0, 5.0, 2.3, 1.0]
@@ -140,13 +139,13 @@ MultichannelComponent
 # Variant 2: Use a headmodel and specify a source
 julia> c2 = LinearModelComponent(; basis = p300(), formula = @formula(0 ~ 1), β = [1]);
 
-julia> hart = headmodel(type = "hartmut");
+julia> hart = Hartmut();
 Please cite: HArtMuT: Harmening Nils, Klug Marius, Gramann Klaus and Miklody Daniel - 10.1088/1741-2552/aca8ce
 
 julia> mc2 = UnfoldSim.MultichannelComponent(c2, hart => "Right Occipital Pole")
 MultichannelComponent
   component: LinearModelComponent
-  projection: Array{Float64}((227,)) [-0.03461859471337842, -0.04321094803502425, 0.0037088347968313525, -0.014722528968861278, -0.0234889834534478, 0.02731807504242923, 0.038863688452528036, 0.1190531258070562, -0.09956890221613562, -0.0867729334438599  …  0.37435404409695094, -0.020863789022627935, 0.25627478723535513, -0.05777985212119245, 0.37104376432271147, -0.19446620423767172, 0.2590764703721097, -0.12923837607416555, 0.1732886690359311, 0.4703016561960567]
+  projection: Array{Float64}((227,)) [-0.03461859471337842, -0.043210948035024246, 0.0037088347968313525, -0.014722528968861278, -0.0234889834534478, 0.02731807504242923, 0.038863688452528036, 0.1190531258070562, -0.09956890221613562, -0.0867729334438599  …  0.37435404409695094, -0.020863789022627942, 0.2562747872353551, -0.05777985212119245, 0.37104376432271147, -0.19446620423767172, 0.2590764703721096, -0.12923837607416555, 0.17328866903593113, 0.4703016561960567]
   noise: NoNoise NoNoise()
 ```
 
@@ -266,7 +265,7 @@ function limit_basis(b::AbstractVector{<:AbstractVector}, maxlength)
     return basis_out
 end
 limit_basis(b::AbstractVector{<:Number}, maxlength) = b[1:min(length(b), maxlength)]
-limit_basis(b::AbstractMatrix, maxlength) = b[1:min(length(b), maxlength), :]
+limit_basis(b::AbstractMatrix, maxlength) = b[1:min(size(b, 1), maxlength), :]
 
 Base.length(c::AbstractComponent) =
     isa(get_basis(c), Tuple) ? get_basis(c)[2] : length(get_basis(c))
@@ -294,7 +293,7 @@ simulate_component(rng, c::AbstractComponent, simulation::Simulation) =
 Generate a linear model design matrix, weight it by the coefficients `c.β` and multiply the result with the given basis vector.
 
 # Returns
-- `Matrix{Float64}`: Simulated component for each event in the events data frame. The output dimensions are `length(get_basis(c.basis)) x length(design)`.
+- `Matrix{Float64}`: Simulated component for each event in the events data frame. The output dimensions are `length(get_basis(c)) x length(design)`.
 
 # Examples
 ```julia-repl
@@ -350,7 +349,7 @@ Generate a MixedModel and simulate data according to the given parameters `c.β`
 - `return_parameters::Bool = false`: Can be used to return the per-event parameters used to weight the basis function. Sometimes useful to inspect what is simulated.
 
 # Returns
-- `Matrix{Float64}`: Simulated component for each event in the events data frame. The output dimensions are `length(get_basis(basis)) x length(design)`.
+- `Matrix{Float64}`: Simulated component for each event in the events data frame. The output dimensions are `length(get_basis(c)) x length(design)`.
 
 # Notes
 1) MixedModels/Sim does not allow simulation of data without white noise of the residuals. Because we want our own noise, we use the following trick to remove the MixedModels-Noise:
@@ -481,31 +480,39 @@ julia> mc = UnfoldSim.MultichannelComponent(c, [1, 2, -1, 3, 5, 2.3, 1], PinkNoi
 julia> using StableRNGs
 
 julia> simulate_component(StableRNG(1), mc, design)
-7×15×2 Array{Float64, 3}:
+7×14×2 Array{Float64, 3}:
 [:, :, 1] =
-  0.859626   1.16574   0.959523   0.757522   1.17639   1.65156   1.3742    1.76706   2.76971   2.0306    1.17429   1.00922   1.09519   0.754659   2.25662
-  1.71925    2.33147   1.91905    1.51504    2.35278   3.30312   2.7484    3.53412   5.53942   4.0612    2.34858   2.01845   2.19039   1.50932    4.51324
- -0.859626  -1.16574  -0.959523  -0.757522  -1.17639  -1.65156  -1.3742   -1.76706  -2.76971  -2.0306   -1.17429  -1.00922  -1.09519  -0.754659  -2.25662
-  2.57888    3.49721   2.87857    2.27257    3.52917   4.95469   4.1226    5.30118   8.30913   6.09179   3.52287   3.02767   3.28558   2.26398    6.76985
-  4.29813    5.82868   4.79761    3.78761    5.88194   8.25781   6.871     8.8353   13.8485   10.153     5.87145   5.04612   5.47597   3.7733    11.2831
-  1.97714    2.68119   2.2069     1.7423     2.70569   3.79859   3.16066   4.06424   6.37033   4.67037   2.70087   2.32121   2.51894   1.73572    5.19022
-  0.859626   1.16574   0.959523   0.757522   1.17639   1.65156   1.3742    1.76706   2.76971   2.0306    1.17429   1.00922   1.09519   0.754659   2.25662
+  0.859626   1.16574   0.959523   0.757522   1.17639   1.82703   1.8185    2.2723    3.09948   2.0306    0.844521   0.503987   0.650896   0.579193
+  1.71925    2.33147   1.91905    1.51504    2.35278   3.65406   3.63699   4.54459   6.19896   4.0612    1.68904    1.00797    1.30179    1.15839
+ -0.859626  -1.16574  -0.959523  -0.757522  -1.17639  -1.82703  -1.8185   -2.2723   -3.09948  -2.0306   -0.844521  -0.503987  -0.650896  -0.579193
+  2.57888    3.49721   2.87857    2.27257    3.52917   5.48109   5.45549   6.81689   9.29844   6.09179   2.53356    1.51196    1.95269    1.73758
+  4.29813    5.82868   4.79761    3.78761    5.88194   9.13514   9.09248  11.3615   15.4974   10.153     4.2226     2.51994    3.25448    2.89596
+  1.97714    2.68119   2.2069     1.7423     2.70569   4.20217   4.18254   5.22628   7.1288    4.67037   1.9424     1.15917    1.49706    1.33214
+  0.859626   1.16574   0.959523   0.757522   1.17639   1.82703   1.8185    2.2723    3.09948   2.0306    0.844521   0.503987   0.650896   0.579193
 
 [:, :, 2] =
-  0.859626   1.16574   0.959523   0.757522   1.17639   1.65156   1.31571   1.56047   2.39471   1.54567   0.689367   0.634223   0.888605   0.69617   2.25662
-  1.71925    2.33147   1.91905    1.51504    2.35278   3.30312   2.63142   3.12094   4.78942   3.09135   1.37873    1.26845    1.77721    1.39234   4.51324
- -0.859626  -1.16574  -0.959523  -0.757522  -1.17639  -1.65156  -1.31571  -1.56047  -2.39471  -1.54567  -0.689367  -0.634223  -0.888605  -0.69617  -2.25662
-  2.57888    3.49721   2.87857    2.27257    3.52917   4.95469   3.94713   4.68142   7.18413   4.63702   2.0681     1.90267    2.66582    2.08851   6.76985
-  4.29813    5.82868   4.79761    3.78761    5.88194   8.25781   6.57855   7.80236  11.9735    7.72837   3.44684    3.17112    4.44303    3.48085  11.2831
-  1.97714    2.68119   2.2069     1.7423     2.70569   3.79859   3.02613   3.58909   5.50783   3.55505   1.58554    1.45871    2.04379    1.60119   5.19022
-  0.859626   1.16574   0.959523   0.757522   1.17639   1.65156   1.31571   1.56047   2.39471   1.54567   0.689367   0.634223   0.888605   0.69617   2.25662
+ -0.772476  -1.3724   -0.604064   0.336333  -0.178552  -1.04784  -1.39647   0.573443  -0.0278636   0.110731   0.162222   0.244492   0.0724519  -1.87052
+ -1.54495   -2.7448   -1.20813    0.672666  -0.357104  -2.09569  -2.79295   1.14689   -0.0557271   0.221462   0.324444   0.488983   0.144904   -3.74105
+  0.772476   1.3724    0.604064  -0.336333   0.178552   1.04784   1.39647  -0.573443   0.0278636  -0.110731  -0.162222  -0.244492  -0.0724519   1.87052
+ -2.31743   -4.1172   -1.81219    1.009     -0.535656  -3.14353  -4.18942   1.72033   -0.0835907   0.332192   0.486666   0.733475   0.217356   -5.61157
+ -3.86238   -6.86201  -3.02032    1.68167   -0.892759  -5.23922  -6.98237   2.86721   -0.139318    0.553654   0.811109   1.22246    0.36226    -9.35261
+ -1.77669   -3.15652  -1.38935    0.773566  -0.410669  -2.41004  -3.21189   1.31892   -0.0640862   0.254681   0.37311    0.562331   0.166639   -4.3022
+ -0.772476  -1.3724   -0.604064   0.336333  -0.178552  -1.04784  -1.39647   0.573443  -0.0278636   0.110731   0.162222   0.244492   0.0724519  -1.87052
 ```
 """
 function simulate_component(rng, c::MultichannelComponent, design::AbstractDesign)
     y = simulate_component(rng, c.component, design)
 
+    # Generate the noise per trial from a single deep copy of the rng that is advanced
+    # across trials, so that each trial gets independent noise (previously the noise was
+    # re-drawn per trial from the same rng state, i.e. every trial received the identical
+    # noise realization). Generating the noise per trial (rather than one batched,
+    # reshaped realization for all trials) does not assume that the noise process can be
+    # interrupted at arbitrary lengths, which is not guaranteed for all noise processes
+    # (e.g. stateful noise that changes over the course of the experiment).
+    _rng = deepcopy(rng)
     for trial = 1:size(y, 2)
-        y[:, trial] .= y[:, trial] .+ simulate_noise(deepcopy(rng), c.noise, size(y, 1))
+        @views y[:, trial] .+= simulate_noise(_rng, c.noise, size(y, 1))
     end
 
     y_proj = kron(y, c.projection)
@@ -584,7 +591,7 @@ julia> simulation = Simulation(design, [c1, c2], UniformOnset(; width = 0, offse
 julia> using StableRNGs
 
 julia> simulate_responses(StableRNG(1), [c1, c2], simulation)
-45×2 Matrix{Float64}:
+44×2 Matrix{Float64}:
  0.0        0.0
  0.0        0.0
  0.0        0.0
@@ -629,7 +636,12 @@ function init_epoch_data(SimDataType, rng, components, design)
     max_offset = maxoffset(components)
     min_offset = minoffset(components)
     range_offset = (max_offset - min_offset)
-    if n_channels(components) > 1
+    # A MultichannelComponent always returns 3-D output, even with a single channel,
+    # so check for its presence rather than counting channels.
+    if any(
+        c -> c isa MultichannelComponent,
+        components isa Dict ? values(components) : components,
+    )
         epoch_data = zeros(
             SimDataType,
             n_channels(components),
@@ -673,7 +685,7 @@ function simulate_responses(
     evts = generate_events(deepcopy(rng), s.design)
     #@debug rng.state
     @debug size(epoch_data), size(evts)
-    multichannel = n_channels(event_component_dict) > 1
+    multichannel = any(c -> c isa MultichannelComponent, values(event_component_dict))
     for key in keys(event_component_dict)
         # we don't remember why we explicitly check for key == '_', maybe can be removed in future iterations
         if key == '_'
