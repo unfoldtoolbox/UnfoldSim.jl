@@ -12,6 +12,9 @@ using StableRNGs
     end
     noisevec = simulate_noise(StableRNG(1), NoNoise(), 123)
     @test size(noisevec) == (123,)
+    noisevec = simulate_noise(StableRNG(1), WhiteNoise(imfilter = 1.0), 123)
+    @test size(noisevec) == (123,)
+    @test all(isfinite, noisevec)
 end
 
 @testset "simulate_noise - types & scaling" begin

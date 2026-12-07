@@ -295,4 +295,8 @@ using Base: AbstractCartesianIndex
         @test d[10, 2] > 1.9 # 2 if the hanning would hit perfectly (currently the peak is between samples)
     end
 
+    @testset "predef_2x2 requires whole condition repetitions" begin
+        @test_throws ArgumentError UnfoldSim.predef_2x2(n_items = 5)
+    end
+
 end

@@ -252,21 +252,14 @@ function create_continuous_signal(
     latencies = onsets[:,]
 
     # calculate the required length of the continuous signal
-
-    # Reasoning:
-    # (1) We want the last event onset time to be within the signal -> lowerbound of max_length_continuous is `maximum(onsets)`
-    # (2) We want to extend the signal for those cases, where the response is longer than the last event onset time, without offset, the upper bound is: maximum(onsets)+max_length_component
-    # (3) In cases where we have a positive offset, the largest offset needs to be added  => maximum(onsets) + max_length_component + max(maxoffset(components), 0)
-    # (4) In cases where we have a negative offset, `max_length_component` might be reduced, by maximally the largest minoffset => maximum(onsets) + max_length_component + max(maxoffset(components), 0) + maximum(min.(get_offset.(components),0))
-
     last_onset = maximum(onsets)
     max_length_component = maxlength(components)
+    max_offset = maxoffset(components)
+    min_offset = minoffset(components)
 
-    calculated_onset = maximum(onsets) + max_length_component  # add the signal (ideally, we'd add the longest signal of the last event - but it's not so easy). (2)
-    calculated_onset += max(maxoffset(components), 0) # if the largest offset is positive, add it (3)
-    calculated_onset += maximum(min.(vcat(values(get_offset(components))...), 0)) # add maximum of offsets that is smaller than 0 (4)
-
-    max_length_continuoustime = max(last_onset, calculated_onset) # ensure that maximum(onsets) is lowerbound (1)
+    # One extra sample is harmless; keep at least the last onset for extreme negative offsets.
+    max_length_continuoustime =
+        max(last_onset, last_onset + max_length_component + max_offset)
 
     signal = zeros(SimDataType, n_chan, max_length_continuoustime, n_subjects)
 
@@ -280,9 +273,7 @@ function create_continuous_signal(
                     responses,
                     e,
                     s,
-                    (one_onset+minoffset(simulation.components)):(one_onset+max_length_component-1+maxoffset(
-                        simulation.components,
-                    )),
+                    (one_onset+min_offset):(one_onset+max_length_component-1+max_offset),
                     (s - 1) * n_trials + i,
                 )
             end

@@ -187,8 +187,8 @@ Apply `fun(rng, events)`, raise an error if function `fun` is wrongly defined. C
 function apply_event_order_function(fun, rng, events)
     try
         return fun(rng, events)
-
     catch e
+        e isa MethodError || rethrow()
         error(
             "Problem in `event_order_function` - Make sure the function allows for two inputs: `(rng::AbstractRNG, x::DataFrame)`",
         )
