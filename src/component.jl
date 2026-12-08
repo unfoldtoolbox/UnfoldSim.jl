@@ -11,6 +11,8 @@ All fields can be named. Works best with [`MultiSubjectDesign`](@ref).
 - `β::Vector` Vector of betas (fixed effects), must fit the formula.
 - `σs::Dict` Dict of random effect variances, e.g. `Dict(:subject => [0.5, 0.4])` or to specify correlation matrix `Dict(:subject=>[0.5,0.4,I(2,2)],...)`. Technically, this will be passed to the MixedModels.jl `create_re` function, which creates the θ matrices.
 - `contrasts::Dict` (optional): Dict in the style of MixedModels.jl. Determines which coding scheme to use for which categorical variables. Default is empty which corresponds to dummy coding. For more information see <https://juliastats.org/StatsModels.jl/stable/contrasts>.
+- `offset::Int = 0` (optional): Can be used to shift the basis function in time (in samples).
+- `seed::Union{Nothing,Integer} = nothing` (optional): Key for the random-effects draws. With `nothing`, all unseeded `MixedModelComponent`s in a simulation draw from the same stream, so components with the same grouping factors get identical (or strongly correlated) random effects. Give components distinct seeds to draw independent random effects. The draws still depend on the simulation `rng`; event order and basis always follow the simulation `rng`.
 
 # Examples
 ```julia-repl
@@ -38,9 +40,31 @@ See also [`LinearModelComponent`](@ref), [`MultichannelComponent`](@ref).
     σs::Dict # Dict(:subject=>[0.5,0.4]) or to specify correlationmatrix Dict(:subject=>[0.5,0.4,I(2,2)],...)
     contrasts::Dict = Dict()
     offset::Int = 0
+    seed::Union{Nothing,Integer} = nothing
 end
+# backwards compatibility after introducing the `offset` and `seed` fields
 MixedModelComponent(basis, formula, β, σs, contrasts) =
-    MixedModelComponent(basis, formula, β, σs, contrasts, 0)
+    MixedModelComponent(basis, formula, β, σs, contrasts, 0, nothing)
+MixedModelComponent(basis, formula, β, σs, contrasts, offset) =
+    MixedModelComponent(basis, formula, β, σs, contrasts, offset, nothing)
+
+"""
+    seeded_rng(rng, seed)
+
+Return a fresh RNG for the random-effects draws of a `MixedModelComponent` with `seed`.
+
+The key mixes one draw from (a copy of) `rng` with `seed`, so results still depend on the simulation `rng`.
+A new RNG is constructed instead of reseeding a copy, because `deepcopy(Random.default_rng())` returns the global singleton.
+RNG types without an integer constructor (e.g. `TaskLocalRNG`) fall back to `Xoshiro`.
+"""
+function seeded_rng(rng, seed::Integer)
+    key = rand(deepcopy(rng), UInt32) ⊻ UInt32(mod(seed, 2^32))
+    # `applicable` checks (without calling) whether the RNG type has a constructor taking an
+    # integer. If so, keep the user's RNG type (e.g. StableRNG stays stable across Julia versions);
+    # otherwise (e.g. `TaskLocalRNG` from `Random.default_rng()`) fall back to `Xoshiro`.
+    # Note: it only checks that such a method exists, not that it means "seed with this integer".
+    return applicable(typeof(rng), key) ? typeof(rng)(key) : Xoshiro(key)
+end
 """
     LinearModelComponent <: AbstractComponent
 
@@ -413,8 +437,11 @@ function simulate_component(
     named_random_effects = weight_σs(c.σs, 1.0, σ_lmm)
     θ = createθ(m; named_random_effects...)
     @debug named_random_effects, θ, m.θ
+    # only the random-effects draws use the component seed; events and basis above/below
+    # keep the simulation rng so they stay aligned with the events returned by `simulate`
+    re_rng = isnothing(c.seed) ? deepcopy(rng) : seeded_rng(rng, c.seed)
     try
-        simulate!(deepcopy(rng), m.y, m; β = c.β, σ = σ_lmm, θ = θ)
+        simulate!(re_rng, m.y, m; β = c.β, σ = σ_lmm, θ = θ)
     catch e
         if isa(e, DimensionMismatch)
             @warn "Most likely your σs's do not match the formula!"
@@ -562,6 +589,36 @@ function weight_σs(σs::Dict, b_σs::Float64, σ_lmm::Float64)
     named_random_effects = NamedTuple(keys .=> vals)
 
     return named_random_effects
+end
+
+"""
+    warn_shared_random_effects(components)
+
+Warn once per pair of `MixedModelComponent`s that share a grouping factor (a key of `σs`) and the same `seed` (including both `nothing`).
+Such components draw their random effects from the same stream and therefore get identical or strongly correlated random effects.
+
+`MultichannelComponent`s are unwrapped, components under the `'_'` key of a component Dict are ignored (they are never simulated), and a component reused under several event keys counts once.
+"""
+function warn_shared_random_effects(components)
+    comps = components isa Dict ?
+            reduce(vcat, [v for (k, v) in components if k != '_']; init = AbstractComponent[]) :
+            components
+    unwrap(c) = c isa MultichannelComponent ? unwrap(c.component) : c
+    mmcs = MixedModelComponent[]
+    for c in unwrap.(comps)
+        c isa MixedModelComponent && !any(x -> x === c, mmcs) && push!(mmcs, c)
+    end
+
+    # shortcut: only shared factor names are detected; components with different factors
+    # but identical draw counts (e.g. `(1|subject)` vs `(1|item)` on a square design) also collide.
+    for i in eachindex(mmcs), j = (i+1):length(mmcs)
+        a, b = mmcs[i], mmcs[j]
+        shared = intersect(Set(keys(a.σs)), Set(keys(b.σs)))
+        if isequal(a.seed, b.seed) && !isempty(shared)
+            @warn "MixedModelComponents $i and $j share the same random-effects stream for $(collect(shared)); their random effects will be identical or strongly correlated. Set distinct `seed`s if independent draws are intended."
+        end
+    end
+    return nothing
 end
 
 #----

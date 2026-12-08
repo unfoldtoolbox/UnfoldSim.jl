@@ -231,4 +231,65 @@ end
     @test res3 == [0 7; 0 0]  # columns: first empty-> [0,0], second [7,0]
 
 
+
+    @testset "MixedModelComponent seed" begin
+        d = MultiSubjectDesign(; n_subjects = 20, n_items = 10)
+        f = @formula(0 ~ 1 + (1 | subject))
+        mk(; kw...) =
+            MixedModelComponent(; basis = [1.0], formula = f, β = [1.0], σs = Dict(:subject => [1.0]), kw...)
+        sim(rng, c) = vec(UnfoldSim.simulate_component(rng, c, d))
+    
+        # 1) seed = nothing is identical to a component built without the keyword
+        @test sim(StableRNG(1), mk(seed = nothing)) == sim(StableRNG(1), mk())
+    
+        # 2) distinct seeds give independent draws
+        s1, s2 = sim(StableRNG(1), mk(seed = 1)), sim(StableRNG(1), mk(seed = 2))
+        @test s1 != s2
+        @test abs(cor(s1, s2)) < 0.9
+    
+        # 3) reproducible
+        @test sim(StableRNG(1), mk(seed = 1)) == s1
+    
+        # 4) standalone == contribution inside simulate; seeding changes the draws
+        c_a, c_b = mk(), mk(seed = 3)
+        @test sim(StableRNG(1), c_b) != sim(StableRNG(1), c_a)
+        data, _ = simulate(StableRNG(1), d, [c_a, c_b], NoOnset(), NoNoise(); return_epoched = true)
+        @test vec(data) ≈ sim(StableRNG(1), c_a) .+ sim(StableRNG(1), c_b)
+    
+        # 5) seed = 0 is a valid seed
+        @test sim(StableRNG(1), mk(seed = 0)) != sim(StableRNG(1), mk())
+    
+        # 6) still depends on the simulation rng
+        @test sim(StableRNG(1), mk(seed = 1)) != sim(StableRNG(2), mk(seed = 1))
+    
+        # 7) positional constructors
+        @test MixedModelComponent([1.0], f, [1.0], Dict(:subject => [1.0]), Dict()).seed === nothing
+        c6 = MixedModelComponent([1.0], f, [1.0], Dict(:subject => [1.0]), Dict(), 2)
+        @test c6.offset == 2 && c6.seed === nothing
+    
+        # 8) seeded component keeps the simulation's event order (shuffled design)
+        d_shuf = MultiSubjectDesign(;
+            n_subjects = 20,
+            n_items = 10,
+            items_between = Dict(:cond => ["A", "B"]),
+            event_order_function = shuffle,
+        )
+        c_cond = MixedModelComponent(;
+            basis = [1.0],
+            formula = @formula(0 ~ 1 + cond + (1 | subject)),
+            β = [0.0, 10.0],
+            σs = Dict(:subject => [0.01]),
+            seed = 4,
+        )
+        y = vec(UnfoldSim.simulate_component(StableRNG(1), c_cond, d_shuf))
+        ev = generate_events(StableRNG(1), d_shuf)
+        @test all((y .> 5) .== (ev.cond .== "B"))
+    
+        # 9) the global stream is never reseeded: a fresh RNG is constructed
+        @test UnfoldSim.seeded_rng(Random.default_rng(), 1) isa Xoshiro
+        @test UnfoldSim.seeded_rng(Random.default_rng(), 1) !== Random.default_rng()
+        @test UnfoldSim.seeded_rng(StableRNG(1), 1) isa typeof(StableRNG(1))
+        @test size(UnfoldSim.simulate_component(Random.default_rng(), mk(seed = 1), d)) == (1, 200)
+    end
+
 end

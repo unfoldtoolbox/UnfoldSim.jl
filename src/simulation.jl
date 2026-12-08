@@ -127,6 +127,8 @@ function simulate(rng::AbstractRNG, simulation::Simulation; return_epoched::Bool
     # equivalent to !(isa(onset,NoOnset) && return_epoched == false)
     @assert !isa(onset, NoOnset) || return_epoched == true "It is not possible to get continuous data without specifying a specific onset distribution. Please either specify an onset distribution (other than `NoOnset`) or set `return_epoched = true` to get epoched data without overlap."
 
+    warn_shared_random_effects(components)
+
     # create epoch data / responses
     responses = simulate_responses(deepcopy(rng), components, simulation)
 

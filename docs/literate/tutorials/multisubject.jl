@@ -68,6 +68,9 @@ signal = MixedModelComponent(;
 data, evts =
     simulate(StableRNG(1), design, signal, NoOnset(), NoNoise(), return_epoched = true);
 
+# !!! note "Several MixedModelComponents"
+#     If you use more than one `MixedModelComponent`, unseeded components with the same grouping factor (e.g. `subject`) draw *identical* random effects, and `simulate` warns about it. This can be intended (e.g. two ERP components sharing one subject shift). For independent random effects, give the components distinct seeds, e.g. `MixedModelComponent(; ..., seed = 1)` and `MixedModelComponent(; ..., seed = 2)`.
+
 # We get data with 50 samples (our `basis` from above), with `4` items and 20 subjects. We get items and subjects separately because we chose no-overlap (via `NoOnset`) and `return_epoched = true``.
 size(data)
 

@@ -295,4 +295,43 @@ using Base: AbstractCartesianIndex
         @test d[10, 2] > 1.9 # 2 if the hanning would hit perfectly (currently the peak is between samples)
     end
 
+
+    @testset "warn on shared random-effects streams" begin
+        d = MultiSubjectDesign(; n_subjects = 4, n_items = 4)
+        mk(σs; kw...) = MixedModelComponent(;
+            basis = [1.0],
+            formula = @formula(0 ~ 1 + (1 | subject) + (1 | item)),
+            β = [1.0],
+            σs = σs,
+            kw...,
+        )
+        sub = Dict(:subject => [1.0], :item => [0.0])
+        runsim(cs) = simulate(StableRNG(1), d, cs, NoOnset(), NoNoise(); return_epoched = true)
+        warnlevel = Base.CoreLogging.Warn
+    
+        # shared factor, both unseeded
+        @test_logs min_level = warnlevel (:warn, r"seed") runsim([mk(sub), mk(sub)])
+        # MultichannelComponent-wrapped pair
+        @test_logs min_level = warnlevel (:warn, r"seed") runsim([
+            MultichannelComponent(mk(sub), [1.0, 2.0]),
+            MultichannelComponent(mk(sub), [1.0, 2.0]),
+        ])
+        # no warnings: distinct seeds, disjoint factors, single component
+        @test_logs min_level = warnlevel runsim([mk(sub; seed = 1), mk(sub; seed = 2)])
+        c_subj = MixedModelComponent(;
+            basis = [1.0],
+            formula = @formula(0 ~ 1 + (1 | subject)),
+            β = [1.0],
+            σs = Dict(:subject => [1.0]),
+        )
+        c_item = MixedModelComponent(;
+            basis = [1.0],
+            formula = @formula(0 ~ 1 + (1 | item)),
+            β = [1.0],
+            σs = Dict(:item => [1.0]),
+        )
+        @test_logs min_level = warnlevel runsim([c_subj, c_item])
+        @test_logs min_level = warnlevel runsim([mk(sub)])
+    end
+
 end
