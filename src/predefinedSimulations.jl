@@ -319,13 +319,13 @@ function predef_2x2(
             conditions = conditions,
             event_order_function = event_order_function,
         )
-        n_conditions = length(design)
-        n_items % n_conditions == 0 || throw(
+        n_condition_combinations = length(design)
+        n_items % n_condition_combinations == 0 || throw(
             ArgumentError(
-                "n_items ($n_items) must be a multiple of the number of condition combinations ($n_conditions).",
+                "n_items ($n_items) must be a multiple of the number of condition combinations ($n_condition_combinations).",
             ),
         )
-        design = RepeatDesign(design, n_items ÷ n_conditions)
+        design = RepeatDesign(design, n_items ÷ n_condition_combinations)
 
         signal = LinearModelComponent(;
             basis = basis,
