@@ -57,7 +57,8 @@ function Hartmut() # Outer constructor
         else
             x["label"] = x["label"][Not(remove_indices)]
             pos3d = x["pos"][Not(remove_indices), :]
-            x["pos"] = pos3d ./ (4 * maximum(abs, pos3d)) # uniform scaling keeps the geometry undistorted
+            pos3d = pos3d ./ (4 * maximum(pos3d, dims = 1))
+            x["pos"] = pos3d
         end
         return x
     end
