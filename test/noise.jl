@@ -78,35 +78,48 @@ end
     @test vec(a) == b
 end
 
-@testset "add_noise! multichannel layout" begin
+@testset "add_noise! layout" begin
     noise = ExponentialNoise(noiselevel = 1, τ = 10)
     c = LinearModelComponent(; basis = [0, 1, 0], formula = @formula(0 ~ 1), β = [1])
     mc = MultichannelComponent(c, [1, 2, 3])
     sim = Simulation(SingleSubjectDesign(), mc, NoOnset(), NoNoise())
+    sim1 = Simulation(SingleSubjectDesign(), c, NoOnset(), NoNoise())
 
-    # each channel is simulated independently: channel 1 is the first draw, channel 2 the next
+    # `channels x time`: every channel is an independent draw
     rng = StableRNG(1)
-    ch1 = simulate_noise(rng, noise, 50)
-    ch2 = simulate_noise(rng, noise, 50)
-    ch3 = simulate_noise(rng, noise, 50)
-
-    s = zeros(3, 50) # channels x time
+    d1 = simulate_noise(rng, noise, 50)
+    d2 = simulate_noise(rng, noise, 50)
+    d3 = simulate_noise(rng, noise, 50)
+    s = zeros(3, 50)
     UnfoldSim.add_noise!(StableRNG(1), noise, s, sim)
-    @test s[1, :] == ch1
-    @test s[2, :] == ch2
-    @test s[3, :] == ch3
+    @test s[1, :] == d1
+    @test s[2, :] == d2
+    @test s[3, :] == d3
 
-    # `channels x time x trials`: a channel's trials continue its own noise stretch
-    expected = simulate_noise(StableRNG(1), noise, 20 * 4)
+    # `channels x time x trials`: an independent draw per channel & trial
+    rng = StableRNG(1)
+    d = [simulate_noise(rng, noise, 20) for _ = 1:12] # channel-major, trial-minor
     s = zeros(3, 20, 4)
     UnfoldSim.add_noise!(StableRNG(1), noise, s, sim)
-    @test s[1, :, 1] == expected[1:20]
-    @test s[1, :, 3] == expected[41:60]
+    @test s[1, :, 1] == d[1] # trial 1, channel 1
+    @test s[2, :, 1] == d[5] # trial 1, channel 2
+    @test s[3, :, 2] == d[10] # trial 2, channel 3
 
-    # unfiltered white noise is iid and keeps the previous single-draw behaviour
-    wn = WhiteNoise()
-    flat = simulate_noise(StableRNG(1), wn, 3 * 50)
-    s = zeros(3, 50)
-    UnfoldSim.add_noise!(StableRNG(1), wn, s, sim)
-    @test s == reshape(flat, 3, 50)
+    # single-channel epoched responses have no channel dimension (`time x trials`)
+    rng = StableRNG(1)
+    f = [simulate_noise(rng, noise, 30) for _ = 1:2]
+    s = zeros(30, 2)
+    UnfoldSim.add_noise!(StableRNG(1), noise, s, sim1)
+    @test s[:, 1] == f[1]
+    @test s[:, 2] == f[2]
+
+    # single-channel continuous signals are `time x subjects`:
+    # independent per subject, one continuous stretch within a subject
+    rng = StableRNG(1)
+    e = [simulate_noise(rng, noise, 30) for _ = 1:3]
+    s = zeros(30, 3)
+    UnfoldSim.add_noise!(StableRNG(1), noise, s, sim1)
+    @test s[:, 1] == e[1]
+    @test s[:, 2] == e[2]
+    @test s[:, 3] == e[3]
 end

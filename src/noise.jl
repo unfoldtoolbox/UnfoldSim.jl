@@ -209,7 +209,7 @@ Use `subtypes(AbstractNoise)` for a list of the implemented noise types.
 - `t::AbstractNoise`: Instance of a noise type e.g. `PinkNoise()`.
 - `n::Int`: The number of noise samples that should be generated.
 - `n::Tuple`: If a tuple (e.g. `size(signal)`) is provided together with a `simulation`, an array of exactly that size is returned.
-- `simulation::Simulation` (optional): Simulation whose `components` determine the number of channels. For multichannel simulations, every channel is simulated independently, so temporally correlated noise is correlated along time, not across channels.
+- `simulation::Simulation` (optional): Simulation whose `components` determine the number of channels. Every channel and every repetition dimension (trials, subjects) is simulated independently, so temporally correlated noise is correlated along time only.
 # Returns
 - `Vector`: Vector of length `n` containing the noise samples. If a tuple + `simulation` is provided, an array of size `n`.
 
@@ -285,17 +285,20 @@ function simulate_noise(
 )
     size_signal = Tuple(size_signal)
     n_ch = n_channels(simulation.components)
-    if n_ch > 1 && !(t isa WhiteNoise && isnothing(t.imfilter))
-        # colored noise: draw each channel independently, so the temporal correlation stays
-        # along time and channels are independent (signal is `channels x time x ...`)
-        per_channel = [simulate_noise(rng, t, prod(size_signal[2:end])) for _ = 1:n_ch]
-        noise = similar(first(per_channel), size_signal)
-        for ch = 1:n_ch
-            copyto!(selectdim(noise, 1, ch), per_channel[ch])
-        end
-        return noise
+    # signals are `channels x time x reps...`; only components without a
+    # MultichannelComponent have no channel dimension (`time x reps...`), detectable by
+    # the leading dimension not matching the channel count. Every dimension after time
+    # (trials, subjects) is an independent repetition and gets its own noise draw.
+    time_dim = length(size_signal) > 1 && first(size_signal) == n_ch ? 2 : 1
+    n_time = size_signal[time_dim]
+    reps = CartesianIndices(size_signal[(time_dim+1):end])
+    draws = [simulate_noise(rng, t, n_time) for _ = 1:length(reps), _ = 1:n_ch]
+    noise = similar(draws[1], size_signal)
+    for (i, r) in enumerate(reps), ch = 1:n_ch
+        dst = time_dim == 2 ? view(noise, ch, :, Tuple(r)...) : view(noise, :, Tuple(r)...)
+        copyto!(dst, draws[i, ch])
     end
-    return reshape(simulate_noise(rng, t, prod(size_signal)), size_signal)
+    return noise
 end
 
 """
