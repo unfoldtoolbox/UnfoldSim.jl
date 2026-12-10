@@ -71,11 +71,11 @@ end
     UnfoldSim.add_noise!(rng, WhiteNoise(noiselevel = 1), s2, sim)
     @test all(isapprox.(s2, expected; atol = 0, rtol = 1e-12))
 
-    # test the new tuple option for simulate_noise to be the same as no-tuple
+    # test the tuple option for simulate_noise: returns an array of exactly that size
     a = simulate_noise(deepcopy(rng), WhiteNoise(noiselevel = 1), (10, 2), sim)
     b = simulate_noise(deepcopy(rng), WhiteNoise(noiselevel = 1), 20, sim)
-    @test a == b
-    @test size(a) == (20,)
+    @test size(a) == (10, 2)
+    @test vec(a) == b
 end
 
 @testset "add_noise! multichannel layout" begin
@@ -84,15 +84,29 @@ end
     mc = MultichannelComponent(c, [1, 2, 3])
     sim = Simulation(SingleSubjectDesign(), mc, NoOnset(), NoNoise())
 
-    # each channel gets a contiguous stretch of the noise along time
-    expected = simulate_noise(StableRNG(1), noise, 3 * 50)
+    # each channel is simulated independently: channel 1 is the first draw, channel 2 the next
+    rng = StableRNG(1)
+    ch1 = simulate_noise(rng, noise, 50)
+    ch2 = simulate_noise(rng, noise, 50)
+    ch3 = simulate_noise(rng, noise, 50)
+
     s = zeros(3, 50) # channels x time
     UnfoldSim.add_noise!(StableRNG(1), noise, s, sim)
-    @test s[2, :] == expected[51:100]
+    @test s[1, :] == ch1
+    @test s[2, :] == ch2
+    @test s[3, :] == ch3
 
-    expected = simulate_noise(StableRNG(1), noise, 3 * 20 * 4)
-    s = zeros(3, 20, 4) # channels x time x trials
+    # `channels x time x trials`: a channel's trials continue its own noise stretch
+    expected = simulate_noise(StableRNG(1), noise, 20 * 4)
+    s = zeros(3, 20, 4)
     UnfoldSim.add_noise!(StableRNG(1), noise, s, sim)
-    # channel 2 starts after 20 * 4 samples, trial 3 after another 2 * 20
-    @test s[2, :, 3] == expected[121:140]
+    @test s[1, :, 1] == expected[1:20]
+    @test s[1, :, 3] == expected[41:60]
+
+    # unfiltered white noise is iid and keeps the previous single-draw behaviour
+    wn = WhiteNoise()
+    flat = simulate_noise(StableRNG(1), wn, 3 * 50)
+    s = zeros(3, 50)
+    UnfoldSim.add_noise!(StableRNG(1), wn, s, sim)
+    @test s == reshape(flat, 3, 50)
 end
