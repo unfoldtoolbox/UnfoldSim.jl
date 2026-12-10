@@ -257,7 +257,11 @@ function create_continuous_signal(
     max_offset = maxoffset(components)
     min_offset = minoffset(components)
 
-    # One extra sample is harmless; keep at least the last onset for extreme negative offsets.
+    # Each event writes samples onset+min_offset … onset+max_length_component-1+max_offset,
+    # so the last written sample is last_onset + max_length_component + max_offset - 1.
+    # The length below is one sample longer than that (the last sample is always 0; same as before).
+    # max(last_onset, …): if a negative offset is longer than the component, every response ends before
+    # its onset; the signal must still reach last_onset so all event latencies point inside the data.
     max_length_continuoustime =
         max(last_onset, last_onset + max_length_component + max_offset)
 
