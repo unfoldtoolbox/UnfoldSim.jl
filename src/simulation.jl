@@ -122,7 +122,7 @@ simulate(
 ) = simulate(rng, Simulation(design, components, onset, noise); kwargs...)
 
 function simulate(rng::AbstractRNG, simulation::Simulation; return_epoched::Bool = false)
-    (; design, components, onset, noisetype) = simulation
+    design, components, onset, noisetype = simulation.design, simulation.components, simulation.onset, simulation.noisetype
 
     # equivalent to !(isa(onset,NoOnset) && return_epoched == false)
     @assert !isa(onset, NoOnset) || return_epoched == true "It is not possible to get continuous data without specifying a specific onset distribution. Please either specify an onset distribution (other than `NoOnset`) or set `return_epoched = true` to get epoched data without overlap."
@@ -237,7 +237,7 @@ function create_continuous_signal(
     simulation::Simulation{SimDataType},
 ) where {SimDataType}
 
-    (; design, components, onset, noisetype) = simulation
+    design, components, onset, noisetype = simulation.design, simulation.components, simulation.onset, simulation.noisetype
 
     n_subjects =
         length(size(deepcopy(rng), design)) == 1 ? 1 : size(deepcopy(rng), design)[2]
