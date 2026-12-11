@@ -142,7 +142,7 @@ function predef_eeg(
                 "Left Superior Frontal Gyrus",
             ]
         end
-        hart = headmodel()
+        hart = Hartmut()
         @assert length(components) == length(multichannel) "Your multichannel labels (n=$(length(multichannel))) need to be the same length as your components (n=$(length(components))). If you specified more or less than 3 components, you need to provide the labels via `multichannel=labelVector`."
 
         components =
@@ -315,11 +315,17 @@ function predef_2x2(
 )
 
     if n_subjects == 1
-        design =
-            SingleSubjectDesign(;
-                conditions = conditions,
-                event_order_function = event_order_function,
-            ) |> x -> RepeatDesign(x, n_items ./ length(x))
+        design = SingleSubjectDesign(;
+            conditions = conditions,
+            event_order_function = event_order_function,
+        )
+        n_condition_combinations = length(design)
+        n_items % n_condition_combinations == 0 || throw(
+            ArgumentError(
+                "n_items ($n_items) must be a multiple of the number of condition combinations ($n_condition_combinations).",
+            ),
+        )
+        design = RepeatDesign(design, n_items ÷ n_condition_combinations)
 
         signal = LinearModelComponent(;
             basis = basis,

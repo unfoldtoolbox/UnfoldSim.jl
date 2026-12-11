@@ -93,7 +93,7 @@ Tip: To manually create noise samples use the [`simulate_noise`](@ref) function.
 
 # Fields
 - `noiselevel = 1` (optional): Factor that is used to scale the noise.
-- `imfilter = nothing` (optional): Use `imfilter > 0` to smooth the noise using `ImageFiltering.imfilter` with a Gaussian kernel with `σ = imfilter`.
+- `imfilter = nothing` (optional): Use `imfilter > 0` to smooth the noise using a Gaussian kernel with `σ = imfilter`.
 
 # Examples
 ```julia-repl
@@ -245,7 +245,11 @@ end
 function simulate_noise(rng, t::WhiteNoise, n::Int)
     noisevector = randn(rng, n)
     if !isnothing(t.imfilter)
-        noisevector = imfilter(noisevector, Kernel.gaussian((t.imfilter,)))
+        σ = t.imfilter
+        r = ceil(Int, 4σ)
+        k = DSP.gaussian(2r + 1, σ)
+        k ./= sum(k)
+        noisevector = DSP.conv(noisevector, k)[(r+1):(r+n)]
     end
     return t.noiselevel .* noisevector
 end

@@ -13,7 +13,7 @@ Note: Use `Hartmut()` to create an instance of this head model.
 # Examples
 ```julia-repl
 julia> h = Hartmut()
-Please cite: HArtMuT: Harmening Nils, Klug Marius, Gramann Klaus and Miklody Daniel - 10.1088/1741-2552/aca8ce
+[ Info: Please cite: HArtMuT: Harmening Nils, Klug Marius, Gramann Klaus and Miklody Daniel - 10.1088/1741-2552/aca8ce
 HArtMuT-Headmodel
 227 electrodes:  (AF3,AF3h...) - hartmut.electrodes
 2004 source points: (Left Middle Temporal Gyrus, posterior division,...) - hartmut.cortical
@@ -37,20 +37,23 @@ struct Hartmut <: AbstractHeadmodel
     electrodes::Any
 end
 
+const _HARTMUT = Ref{Hartmut}()
+
 function Hartmut() # Outer constructor
-    println("""Please cite: $(hartmut_citation())""")
+    @info "Please cite: $(hartmut_citation())"
+    isassigned(_HARTMUT) && return _HARTMUT[]
     path = joinpath(artifact"hartmut", "hartmut.h5")
     h = h5open(path)
 
 
     weirdchan = ["Nk1", "Nk2", "Nk3", "Nk4"]
     ## getting index of these channels from imported hartmut model data, exclude them in the topoplot
-    remove_indices = findall(l -> l ∈ weirdchan, h["electrodes"] |> read |> x -> x["label"])
+    remove_indices = findall(l -> l ∈ weirdchan, read(h["electrodes"])["label"])
 
     function select_channel(x)
 
         if "leadfield" ∈ keys(x)
-            x["leadfield"] = x["leadfield"][Not(remove_indices), :, :] .* 10e3 # this scaling factor seems to generate potentials with +-1 as max
+            x["leadfield"] = x["leadfield"][Not(remove_indices), :, :] .* 1e4 # this scaling factor seems to generate potentials with +-1 as max
         else
             x["label"] = x["label"][Not(remove_indices)]
             pos3d = x["pos"][Not(remove_indices), :]
@@ -59,11 +62,17 @@ function Hartmut() # Outer constructor
         end
         return x
     end
-    headmodel = Hartmut(
-        h["artefacts"] |> read |> select_channel,
-        h["cortical"] |> read |> select_channel,
-        h["electrodes"] |> read |> select_channel,
-    )
+    headmodel = try
+        Hartmut(
+            read(h["artefacts"]) |> select_channel,
+            read(h["cortical"]) |> select_channel,
+            read(h["electrodes"]) |> select_channel,
+        )
+    finally
+        close(h)
+    end
+    _HARTMUT[] = headmodel
+    return headmodel
 end
 
 function Base.show(io::IO, h::Hartmut)
@@ -103,7 +112,7 @@ Return the leadfield for the (cortical or artefactual) sources of the HArtMuT mo
 # Examples
 ```julia-repl
 julia> h = Hartmut();
-Please cite: HArtMuT: Harmening Nils, Klug Marius, Gramann Klaus and Miklody Daniel - 10.1088/1741-2552/aca8ce
+[ Info: Please cite: HArtMuT: Harmening Nils, Klug Marius, Gramann Klaus and Miklody Daniel - 10.1088/1741-2552/aca8ce
 
 julia> lf = leadfield(h);
 
@@ -128,8 +137,11 @@ julia> lf[:,:,1]
   0.0731569   0.0794415      0.0485819     0.107929
 ```
 """
-leadfield(hart::Hartmut; type = "cortical") =
-    type == "cortical" ? hart.cortical["leadfield"] : hart.artefactual["leadfield"]
+function leadfield(hart::Hartmut; type = "cortical")
+    type == "cortical" && return hart.cortical["leadfield"]
+    type == "artefactual" && return hart.artefactual["leadfield"]
+    throw(ArgumentError("type must be \"cortical\" or \"artefactual\", got \"$type\""))
+end
 
 """
     orientation(hart::Hartmut; type = "cortical")
@@ -147,7 +159,7 @@ The norm of the orientation vectors is 1 and the values are between -1 and 1.
 # Examples
 ```julia-repl
 julia> h = Hartmut();
-Please cite: HArtMuT: Harmening Nils, Klug Marius, Gramann Klaus and Miklody Daniel - 10.1088/1741-2552/aca8ce
+[ Info: Please cite: HArtMuT: Harmening Nils, Klug Marius, Gramann Klaus and Miklody Daniel - 10.1088/1741-2552/aca8ce
 
 julia> orientation(h)
 2004×3 Matrix{Float64}:
@@ -164,8 +176,11 @@ julia> orientation(h)
  -0.75762    0.128027   0.640016
 ```
 """
-orientation(hart::Hartmut; type = "cortical") =
-    type == "cortical" ? hart.cortical["orientation"] : hart.artefactual["orientation"]
+function orientation(hart::Hartmut; type = "cortical")
+    type == "cortical" && return hart.cortical["orientation"]
+    type == "artefactual" && return hart.artefactual["orientation"]
+    throw(ArgumentError("type must be \"cortical\" or \"artefactual\", got \"$type\""))
+end
 
 
 @deprecate headmodel() Hartmut()
@@ -186,7 +201,7 @@ Please note that (at least in the case of the HArtMuT model) the leadfield for t
 ```julia-repl
 # Using the HArtMut model as an example
 julia> h = Hartmut();
-Please cite: HArtMuT: Harmening Nils, Klug Marius, Gramann Klaus and Miklody Daniel - 10.1088/1741-2552/aca8ce
+[ Info: Please cite: HArtMuT: Harmening Nils, Klug Marius, Gramann Klaus and Miklody Daniel - 10.1088/1741-2552/aca8ce
 
 julia> magnitude(h)
 227×2004 Matrix{Float64}:
