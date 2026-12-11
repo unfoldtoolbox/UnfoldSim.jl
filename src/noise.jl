@@ -207,10 +207,11 @@ Use `subtypes(AbstractNoise)` for a list of the implemented noise types.
 # Arguments
 - `rng::AbstractRNG`: Random number generator (RNG) to make the process reproducible.
 - `t::AbstractNoise`: Instance of a noise type e.g. `PinkNoise()`.
-- `n::Int`: The number of noise samples that should be generated. If a tuple is provided, the `prod(n)` samples are generated. Future usage might generate multi-dimensional noise more directly.
-- `simulation::Simulation` (optional): Currently not used, but provided for future extensions where the noise generation might depend on the simulation design.
+- `n::Int`: The number of noise samples that should be generated.
+- `n::Tuple`: If a tuple (e.g. `size(signal)`) is provided together with a `simulation`, an array of exactly that size is returned.
+- `simulation::Simulation` (optional): Simulation whose `components` determine the number of channels. Every channel and every repetition dimension (trials, subjects) is simulated independently, so temporally correlated noise is correlated along time only.
 # Returns
-- `Vector`: Vector of length `n` containing the noise samples.
+- `Vector`: Vector of length `n` containing the noise samples. If a tuple + `simulation` is provided, an array of size `n`.
 
 # Examples
 ```julia-repl
@@ -276,8 +277,29 @@ function simulate_noise(rng, t::ExponentialNoise, n::Int)
     return t.noiselevel .* r
 end
 
-simulate_noise(rng::AbstractRNG, t::AbstractNoise, size_signal, simulation::Simulation) =
-    simulate_noise(rng, t, prod(size_signal))
+function simulate_noise(
+    rng::AbstractRNG,
+    t::AbstractNoise,
+    size_signal,
+    simulation::Simulation,
+)
+    size_signal = Tuple(size_signal)
+    n_ch = n_channels(simulation.components)
+    # signals are `channels x time x reps...`; only components without a
+    # MultichannelComponent have no channel dimension (`time x reps...`), detectable by
+    # the leading dimension not matching the channel count. Every dimension after time
+    # (trials, subjects) is an independent repetition and gets its own noise draw.
+    time_dim = length(size_signal) > 1 && first(size_signal) == n_ch ? 2 : 1
+    n_time = size_signal[time_dim]
+    reps = CartesianIndices(size_signal[(time_dim+1):end])
+    draws = [simulate_noise(rng, t, n_time) for _ = 1:length(reps), _ = 1:n_ch]
+    noise = similar(draws[1], size_signal)
+    for (i, r) in enumerate(reps), ch = 1:n_ch
+        dst = time_dim == 2 ? view(noise, ch, :, Tuple(r)...) : view(noise, :, Tuple(r)...)
+        copyto!(dst, draws[i, ch])
+    end
+    return noise
+end
 
 """
     add_noise!(rng::AbstractRNG, noisetype::AbstractNoise, signal[, simulation::Simulation])
@@ -287,7 +309,7 @@ Add simulated noise to `signal` in-place.
 Arguments
 - `rng`: random number generator.
 - `noisetype`: noise descriptor (e.g. `WhiteNoise`, `PinkNoise`, `ExponentialNoise`, `NoNoise`).
-- `signal`: array-like container to mutate; generated noise is reshaped to `size(signal)`.
+- `signal`: array-like container to mutate; noise of `size(signal)` is generated and added.
 - `simulation` (optional): reserved for future use.
 
 Returns
@@ -305,12 +327,7 @@ function add_noise!(
     simulation::Simulation,
 )
 
-    # generate noise
-    noise = simulate_noise(deepcopy(rng), noisetype, size(signal), simulation)
-
-    noise = reshape(noise, size(signal))
-
-    # add noise to data
-    signal .+= noise
+    # generate noise of size(signal) and add it
+    signal .+= simulate_noise(deepcopy(rng), noisetype, size(signal), simulation)
 
 end
