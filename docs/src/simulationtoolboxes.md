@@ -3,14 +3,14 @@
 This is a (likely incomplete) list of toolboxes for simulating EEG data (some also MEG): dedicated EEG simulation toolboxes, biophysical/brain-level simulators with EEG(/MEG) forward output, generative/ML EEG generators, and frameworks with embedded EEG simulation (e.g. closed-loop BCI). Sorted by last updated (checked in Dec'26).
 
 !!! important
-    This list is biased simply because the Unfold-Team created it. Please provide PRs if your package does not appear, has been updated or if the the labels are not representative to the toolbox.
+    This list is biased simply because the Unfold-Team created it. Please provide PRs if your package does not appear, has been updated or if the the labels are not representative to the toolbox. This page was automatically scraped by an LLM, contents are screened by humans.
 
 *Updated* is the date (YYYY-MM) of the latest GitHub release, or of the last commit to the default branch if a repository has no releases; dates are taken from the GitHub API at check time. Cells that could not be verified are marked "—" with the reason in the Status column. Toolboxes without a release or commit for 3+ years (or with unreachable repository/docs) are listed as *Inactive*.
 
 ## Active
 
 | Toolbox     | Maintainer | Published | Updated | Language | Simulates | Forward/source model | Noise & SNR control | Design & overlap support | Ground truth/benchmarking | Status
-| ----------- | ----------- | --------- | ----------- | ------------------ | ------------------------------------------------- |----|----|----|----|----|----|
+| ----------- | ----------- | --------- | ----------- | ----------- | ------------------ | ---- | ---- | ---- | ---- | ---- | ---- |
 | [HNN-Core](https://github.com/jonescompneurolab/hnn-core) | Jones | 2023 | 2026-12 | python | ERPs and alpha/beta/gamma rhythms from biophysically detailed thalamocortical circuits | NEURON-based cortical column, current-dipole output (MEG/EEG source scale) | — (no sensor-level noise model) | — | Mechanistic: model parameters tuned against measured dipoles | v1.0.0 released 2026-12; JOSS 2023
 | [LFPy](https://github.com/LFPy/LFPy) | Hagen | 2014 | 2026-11 | python | Biophysical single-neuron and population activity: LFP, current dipole, EEG/MEG | NEURON multicompartment models + LFPykit forward (4-sphere EEG, MEG) | — (noise added by the user) | — | Known morphologies and synapse positions | v2.3.9 released 2026-11
 | [TheVirtualBrain](https://github.com/the-virtual-brain/tvb-root) | Jirsa | 2013 | 2026-11 | python | Whole-brain network dynamics (e.g. seizures, resting state) with EEG/MEG output | Cortical-surface lead-field projection (EEG/MEG) | Noise in the neural-mass dynamics | — | Known region-level dynamics and structural connectivity | v3.0.0a1 released 2026-11 (pre-release)
@@ -28,7 +28,7 @@ This is a (likely incomplete) list of toolboxes for simulating EEG data (some al
 The following toolboxes did not receive updates in the last years and we label them as inactive
 
 | Toolbox     | Maintainer | Published | Updated | Language | Simulates | Forward/source model | Noise & SNR control | Design & overlap support | Ground truth/benchmarking | Status
-| ----------- | ----------- | --------- | ----------- | ------------------ | ------------------------------------------------- |----|----|----|----|----|----|
+| ----------- | ----------- | --------- | ----------- | ----------- | ------------------ | ---- | ---- | ---- | ---- | ---- | ---- |
 | [bci-simulator](https://github.com/mcvain/bci-simulator) | Shin | 2022 | 2023-03 | python | Closed-loop motor-imagery EEG with online decoding | Forward-solution-based scalp projection | Neural noise parameter | Closed-loop task trials | Known class labels; decoder-parameter studies | Paper 2022; no release, last commit 2023-03
 | [SEREEGA](https://github.com/lrkrol/SEREEGA) | Krol | 2018 | 2022-12 | matlab | ERPs, ERSPs, autoregressive/noise components, connectivity benchmarks | New York Head, HArtMuT, pediatric atlases, FieldTrip lead fields | SNR specification, random-source noise | Epochs with events, arbitrary activations summed into epochs (overlap) | Connectivity benchmarking framework | Release v1.5.0 2022-12
 | [SEED-G](https://github.com/aanzolin/SEED-G-toolbox) | Anzolin | 2021 | 2021-09 | matlab | Pseudo-EEG with imposed MVAR connectivity ground truth, inter-trial variability | New York Head | MVAR innovation noise | Trials, time-varying connectivity | Benchmark for connectivity estimators (e.g. PDC) | No release, last commit 2021-09; extended files on Zenodo
