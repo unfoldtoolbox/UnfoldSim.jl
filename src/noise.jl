@@ -217,7 +217,8 @@ Use `subtypes(AbstractNoise)` for a list of the implemented noise types.
   (`Tuple`, requires `simulation`).
 - `simulation::Simulation` (optional): Simulation whose `components` determine the number of channels. Every channel and every repetition dimension (trials, subjects) is simulated independently, so temporally correlated noise is correlated along time only.
 # Returns
-- `Vector`: Vector of length `n` containing the noise samples. If a tuple + `simulation` is provided, an array of size `n`.
+- `Vector`: `Vector` of length `n` if `n` is an `Int`, or an array of size `n` if `n` is
+  a `Tuple` and `simulation` is given.
 
 # Examples
 ```julia-repl
