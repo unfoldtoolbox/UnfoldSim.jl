@@ -213,8 +213,8 @@ Use `subtypes(AbstractNoise)` for a list of the implemented noise types.
 # Arguments
 - `rng::AbstractRNG`: Random number generator (RNG) to make the process reproducible.
 - `t::AbstractNoise`: Instance of a noise type e.g. `PinkNoise()`.
-- `n::Int`: The number of noise samples that should be generated.
-- `n::Tuple`: If a tuple (e.g. `size(signal)`) is provided together with a `simulation`, an array of exactly that size is returned.
+- `n::Union{Int, Tuple}`: Number of noise samples (`Int`) or size of the output array
+  (`Tuple`, requires `simulation`).
 - `simulation::Simulation` (optional): Simulation whose `components` determine the number of channels. Every channel and every repetition dimension (trials, subjects) is simulated independently, so temporally correlated noise is correlated along time only.
 # Returns
 - `Vector`: Vector of length `n` containing the noise samples. If a tuple + `simulation` is provided, an array of size `n`.
