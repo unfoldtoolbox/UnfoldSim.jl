@@ -62,7 +62,7 @@ end
 @testset "rand_re" begin
 
     machine = Automa.compile(Automa.RegExp.RE("b+l+a+"))
-    @test UnfoldSim.rand_re(MersenneTwister(2), machine) == "bbbbblllaa"
+    @test UnfoldSim.rand_re(StableRNG(2), machine) == "blllaa" # StableRNG: same stream on every Julia version
     # trivial single-character regex
     @test UnfoldSim.rand_re(MersenneTwister(1), Automa.compile(Automa.RegExp.RE("a"))) ==
           "a"

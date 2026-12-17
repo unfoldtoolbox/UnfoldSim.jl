@@ -7,12 +7,10 @@ using Distributions # for LogNormal Onset
 using Parameters
 using StatsModels
 using MixedModels
-using ImageFiltering # for Noise-filter (can be replaced maybe?)
 using MixedModelsSim
 using SignalAnalysis
 using LinearAlgebra
-using ToeplitzMatrices # for AR Expo. Noise "Circulant"
-using HDF5, Artifacts, FileIO
+using HDF5, Artifacts
 using Automa # for sequence
 
 import DSP.hanning
@@ -31,7 +29,6 @@ include("helper.jl")
 include("sequence.jl")
 include("bases.jl")
 
-export size, length
 export AbstractComponent, AbstractNoise, AbstractOnset, AbstractDesign
 # statsmodels re-export
 export @formula, DummyCoding, EffectsCoding
@@ -65,9 +62,6 @@ export pad_array
 # export Offsets
 export UniformOnset,
     LogNormalOnset, NoOnset, UniformOnsetFormula, LogNormalOnsetFormula, ShiftOnsetByOne
-
-# re-export StatsModels
-export DummyCoding, EffectsCoding
 
 # export bases
 export p100, n170, p300, n400, hrf, PuRF

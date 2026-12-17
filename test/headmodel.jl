@@ -16,3 +16,7 @@ end
     @test size(mg) == (231 - 4, 2004)
 
 end
+@testset "invalid source type" begin
+    @test_throws ArgumentError leadfield(hart; type = "Cortical")
+    @test_throws ArgumentError orientation(hart; type = "Cortical")
+end

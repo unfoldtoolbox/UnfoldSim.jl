@@ -26,6 +26,12 @@
         # different sortig seed results in different sorts
         @test generate_events(MersenneTwister(3), des) !=
               generate_events(MersenneTwister(4), des)
+
+        des_error = SingleSubjectDesign(;
+            conditions = Dict(:A => nlevels(2)),
+            event_order_function = (rng, x) -> error("user error"),
+        )
+        @test_throws ErrorException generate_events(des_error)
     end
 
     @testset "MultiSubjectDesign" begin

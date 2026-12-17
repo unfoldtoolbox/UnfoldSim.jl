@@ -146,7 +146,7 @@ Return the index of the Harmut model source point that is closest (using Euclide
 # Examples
 ```julia-repl
 julia> hartmut = Hartmut();
-Please cite: HArtMuT: Harmening Nils, Klug Marius, Gramann Klaus and Miklody Daniel - 10.1088/1741-2552/aca8ce
+[ Info: Please cite: HArtMuT: Harmening Nils, Klug Marius, Gramann Klaus and Miklody Daniel - 10.1088/1741-2552/aca8ce
 
 julia> label = "Right Cingulate Gyrus, posterior division";
 

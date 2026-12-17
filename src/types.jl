@@ -80,7 +80,8 @@ struct Simulation{T}
         noisetype::AbstractNoise,
     ) where {F} = new{F}(
         design,
-        Dict{Char,Vector{<:AbstractComponent}}(components_dict),
+        # concrete value type: Julia 1.10 errors (UndefVarError T) on setindex! into Vector{<:AbstractComponent} slots
+        Dict{Char,Vector{AbstractComponent}}(components_dict),
         onset,
         noisetype,
     )
