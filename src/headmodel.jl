@@ -50,6 +50,9 @@ function Hartmut() # Outer constructor
     ## getting index of these channels from imported hartmut model data, exclude them in the topoplot
     remove_indices = findall(l -> l ∈ weirdchan, read(h["electrodes"])["label"])
 
+    """
+    Removes weirdchan & normalizes leadfields and electrode positions, if exists
+    """
     function select_channel(x)
 
         if "leadfield" ∈ keys(x)
