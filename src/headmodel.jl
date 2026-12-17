@@ -57,6 +57,7 @@ function Hartmut() # Outer constructor
         else
             x["label"] = x["label"][Not(remove_indices)]
             pos3d = x["pos"][Not(remove_indices), :]
+            # this normalization helps with plotting with TopoPlots.jl down the road
             pos3d = pos3d ./ (4 * maximum(pos3d, dims = 1))
             x["pos"] = pos3d
         end
