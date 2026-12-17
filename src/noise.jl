@@ -202,6 +202,12 @@ end
 Generate noise samples of the given type `t`.
 
 For details, see the documentation of the individual noise types.
+Generate noise samples of the given type `t`.
+
+If `n` is an `Int`, `n` noise samples are generated. If `n` is a `Tuple` (e.g.
+`size(signal)`) and a `simulation` is given, an array of exactly that size is returned.
+
+For details, see the documentation of the individual noise types.
 Use `subtypes(AbstractNoise)` for a list of the implemented noise types.
 
 # Arguments
