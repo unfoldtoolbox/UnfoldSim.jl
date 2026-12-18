@@ -7,7 +7,7 @@ function simulate(
     args...;
     kwargs...,
 )
-    @warn "No random generator defined, used the default (`Random.MersenneTwister(1)`) with a fixed seed. This will always return the same results and the user is strongly encouraged to provide their own random generator!"
+    @warn "No random generator defined, using the default (`Random.MersenneTwister(1)`) with a fixed seed. This will always return the same results and the user is strongly encouraged to provide their own random generator!"
     simulate(MersenneTwister(1), design, components, onset, args...; kwargs...)
 end
 
@@ -122,7 +122,7 @@ simulate(
 ) = simulate(rng, Simulation(design, components, onset, noise); kwargs...)
 
 function simulate(rng::AbstractRNG, simulation::Simulation; return_epoched::Bool = false)
-    (; design, components, onset, noisetype) = simulation
+    design, components, onset, noisetype = simulation.design, simulation.components, simulation.onset, simulation.noisetype
 
     # equivalent to !(isa(onset,NoOnset) && return_epoched == false)
     @assert !isa(onset, NoOnset) || return_epoched == true "It is not possible to get continuous data without specifying a specific onset distribution. Please either specify an onset distribution (other than `NoOnset`) or set `return_epoched = true` to get epoched data without overlap."
@@ -216,7 +216,7 @@ julia> responses = simulate_responses(StableRNG(1), [c1, c2], simulation)
 julia> signal, latencies = UnfoldSim.create_continuous_signal(StableRNG(1), responses, simulation);
 
 julia> signal
-106-element Vector{Float64}:
+105-element Vector{Float64}:
  0.0
  0.0
  0.0
@@ -237,7 +237,7 @@ function create_continuous_signal(
     simulation::Simulation{SimDataType},
 ) where {SimDataType}
 
-    (; design, components, onset, noisetype) = simulation
+    design, components, onset, noisetype = simulation.design, simulation.components, simulation.onset, simulation.noisetype
 
     n_subjects =
         length(size(deepcopy(rng), design)) == 1 ? 1 : size(deepcopy(rng), design)[2]
